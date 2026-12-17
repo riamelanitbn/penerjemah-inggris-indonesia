@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Penerjemah LSTM</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", system-ui, sans-serif; min-height: 100vh;
+    background: linear-gradient(135deg, #1e1b4b, #4338ca 55%, #0e7490);
+    display: flex; align-items: center; justify-content: center; padding: 16px;
+    color: #1e293b;
+  }
+  main { width: 100%; max-width: 920px; }
+  header { text-align: center; color: #fff; margin-bottom: 24px; }
+  header h1 { font-size: 2rem; }
+  header p { opacity: .8; margin-top: 4px; }
+  .kartu { background: #fff; border-radius: 20px; overflow: hidden;
+           box-shadow: 0 25px 60px rgba(0,0,0,.35); }
+  .panel-wadah { display: grid; grid-template-columns: 1fr 1fr; }
+  .panel { padding: 20px; display: flex; flex-direction: column; }
+  .panel + .panel { background: #f1f5f9; }
+  label { font-weight: 600; color: #4338ca; margin-bottom: 10px; }
+  textarea { border: 0; outline: 0; resize: none; background: transparent;
+             font: inherit; font-size: 1.3rem; height: 180px; color: inherit; }
+  .bawah { display: flex; justify-content: space-between; align-items: center;
+           min-height: 36px; color: #64748b; font-size: .9rem; }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 999px; }
+  button:disabled { opacity: .6; cursor: wait; }
+  .kecil { background: #e2e8f0; padding: 6px 14px; color: #334155; }
+  .aksi { padding: 16px 20px; border-top: 1px solid #e2e8f0; display: flex;
+          flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; }
+  .contoh { display: flex; flex-wrap: wrap; gap: 8px; }
+  .utama { background: #4338ca; color: #fff; padding: 11px 28px; font-weight: 600; }
+  .utama:hover { background: #3730a3; }
+  .mode { padding: 14px 20px; border-bottom: 1px solid #e2e8f0; display: flex;
+          flex-wrap: wrap; gap: 20px; }
+  .mode label { margin: 0; cursor: pointer; }
+  @media (max-width: 640px) { .panel-wadah { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Penerjemah Teks</h1>
+    <p>English → Indonesia</p>
+  </header>
+  <div class="kartu">
+    <div class="mode">
+      <label><input type="radio" name="mode" value="lstm" checked> Mode LSTM (model sendiri)</label>
+      <label><input type="radio" name="mode" value="bebas"> Mode Bebas (Transformer siap pakai)</label>
+    </div>
+    <div class="panel-wadah">
+      <section class="panel">
+        <label for="masuk">English</label>
+        <textarea id="masuk" maxlength="500" placeholder="Type something..." autofocus></textarea>
+        <div class="bawah">
+          <span id="hitung">0 / 500</span>
+          <button class="kecil" id="hapus">Hapus</button>
+        </div>
+      </section>
+      <section class="panel">
+        <label for="keluar">Indonesia</label>
+        <textarea id="keluar" placeholder="Hasil terjemahan" readonly></textarea>
+        <div class="bawah">
+          <span id="status"></span>
+          <button class="kecil" id="salin">Salin</button>
+        </div>
+      </section>
+    </div>
+    <div class="aksi">
+      <div class="contoh">
+        <button class="kecil">good morning</button>
+        <button class="kecil">i eat rice</button>
+        <button class="kecil">they are hungry</button>
+      </div>
+      <button class="utama" id="terjemah">Terjemahkan</button>
+    </div>
+  </div>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+
+  function hitung() { $("hitung").textContent = $("masuk").value.length + " / 500"; }
+
+  async function terjemahkan() {
+    const teks = $("masuk").value.trim();
+    if (!teks) return;
+    $("terjemah").disabled = true;
+    $("status").textContent = "Menerjemahkan...";
+    try {
+      const res = await fetch("/terjemah", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ teks, mode: document.querySelector("[name=mode]:checked").value })
+      });
+      const data = await res.json();
+      $("keluar").value = data.hasil || "";
+      $("status").textContent = data.error || "";
+    } catch {
+      $("status").textContent = "Gagal. Pastikan app.py masih berjalan.";
+    }
+    $("terjemah").disabled = false;
+  }
+
+  $("terjemah").onclick = terjemahkan;
+  $("masuk").oninput = hitung;
+  $("masuk").onkeydown = e => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); terjemahkan(); }
+  };
+  $("hapus").onclick = () => {
+    $("masuk").value = $("keluar").value = $("status").textContent = "";
+    hitung();
+  };
+  $("salin").onclick = async () => {
+    if (!$("keluar").value) return;
+    await navigator.clipboard.writeText($("keluar").value);
+    $("status").textContent = "Tersalin";
+  };
+  document.querySelectorAll(".contoh button").forEach(b => b.onclick = () => {
+    $("masuk").value = b.textContent;
+    hitung();
+    terjemahkan();
+  });
+</script>
+</body>
+</html>
